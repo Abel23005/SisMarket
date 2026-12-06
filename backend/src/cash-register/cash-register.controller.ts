@@ -15,28 +15,31 @@ import { UserRole } from '../common/enums/user-role.enum';
 import { CashRegisterService } from './cash-register.service';
 import { CloseCashSessionDto } from './dto/close-cash-session.dto';
 import { OpenCashSessionDto } from './dto/open-cash-session.dto';
+import { PlanGuard } from '../subscriptions/plan.guard';
+import { RequiresPlan } from '../subscriptions/requires-plan.decorator';
 
 @Controller('cash-register')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PlanGuard)
+@RequiresPlan('basico')
 export class CashRegisterController {
   constructor(private readonly cashRegisterService: CashRegisterService) {}
 
   @Get()
   @Roles(UserRole.OWNER)
-  findAll() {
-    return this.cashRegisterService.findAll();
+  findAll(@CurrentUser() user: { businessId: string }) {
+    return this.cashRegisterService.findAll(user.businessId);
   }
 
   @Get('open/current')
   @Roles(UserRole.OWNER, UserRole.CASHIER)
-  findMyOpenSession(@CurrentUser() user: { id: string }) {
-    return this.cashRegisterService.findOpenByCashier(user.id);
+  findMyOpenSession(@CurrentUser() user: { id: string; businessId: string }) {
+    return this.cashRegisterService.findOpenByCashier(user.id, user.businessId);
   }
 
   @Post('open')
   @Roles(UserRole.OWNER, UserRole.CASHIER)
-  open(@Body() dto: OpenCashSessionDto, @CurrentUser() user: { id: string }) {
-    return this.cashRegisterService.open(dto, user.id);
+  open(@Body() dto: OpenCashSessionDto, @CurrentUser() user: { id: string; businessId: string }) {
+    return this.cashRegisterService.open(dto, user.id, user.businessId);
   }
 
   @Patch(':id/close')
@@ -44,8 +47,8 @@ export class CashRegisterController {
   close(
     @Param('id') id: string,
     @Body() dto: CloseCashSessionDto,
-    @CurrentUser() user: { id: string },
+    @CurrentUser() user: { id: string; businessId: string },
   ) {
-    return this.cashRegisterService.close(id, dto, user.id);
+    return this.cashRegisterService.close(id, dto, user.id, user.businessId);
   }
 }

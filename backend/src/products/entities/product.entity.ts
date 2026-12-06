@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   Entity,
   JoinColumn,
+  Index,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -12,14 +13,18 @@ import { SaleItem } from '../../sales/entities/sale-item.entity';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
 
 @Entity('products')
+@Index('uq_products_business_sku', ['businessId', 'sku'], { unique: true })
 export class Product {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Column({ type: 'uuid', name: 'business_id' })
+  businessId: string;
+
   @Column({ length: 120 })
   name: string;
 
-  @Column({ unique: true, length: 50 })
+  @Column({ length: 50 })
   sku: string;
 
   @Column({ type: 'varchar', nullable: true, length: 50 })

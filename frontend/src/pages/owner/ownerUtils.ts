@@ -48,7 +48,7 @@ export function buildWeeklySales(sales: Sale[]) {
     date.setDate(monday.getDate() + index);
     const key = dateKey(date);
     const value = sales
-      .filter((sale) => dateKey(sale.createdAt) === key)
+      .filter((sale) => sale.status === 'completada' && dateKey(sale.createdAt) === key)
       .reduce((sum, sale) => sum + Number(sale.total), 0);
 
     return { day, value };
@@ -155,33 +155,28 @@ export function getTopProducts(products: Product[], sales: Sale[]) {
     { name: string; units: number; income: number }
   >();
 
+  const namesById = new Map(products.map((product) => [product.id, product.name]));
   sales.forEach((sale) => {
+    if (sale.status !== 'completada') return;
     (sale.items ?? []).forEach((item) => {
-      const name = item.product?.name ?? item.productId ?? 'Producto';
-      const current = soldByProduct.get(name) ?? { name, units: 0, income: 0 };
+      const key = item.productId ?? item.product?.id ?? item.product?.name ?? 'producto';
+      const name = item.product?.name ?? namesById.get(key) ?? 'Producto';
+      const current = soldByProduct.get(key) ?? { name, units: 0, income: 0 };
       current.units += item.quantity;
       current.income += Number(item.subtotal);
-      soldByProduct.set(name, current);
+      soldByProduct.set(key, current);
     });
   });
 
-  const rows =
-    soldByProduct.size > 0
-      ? Array.from(soldByProduct.values())
-      : products.map((product, index) => ({
-          name: product.name,
-          units: Math.max(20, product.stock - index * 8),
-          income:
-            Number(product.price) * Math.max(20, product.stock - index * 8),
-        }));
+  const rows = Array.from(soldByProduct.values());
 
-  const maxUnits = Math.max(...rows.map((row) => row.units), 1);
+  const totalUnits = rows.reduce((sum, row) => sum + row.units, 0);
   return rows
     .sort((a, b) => b.units - a.units)
     .slice(0, 5)
     .map((row) => ({
       ...row,
-      percent: Math.round((row.units / maxUnits) * 100),
+      percent: totalUnits ? Math.round((row.units / totalUnits) * 100) : 0,
     }));
 }
 

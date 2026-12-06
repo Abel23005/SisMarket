@@ -38,6 +38,14 @@ export interface Sale {
   nubefactPdfUrl?: string | null;
   nubefactXmlUrl?: string | null;
   nubefactCdrUrl?: string | null;
+  documentType?: 'boleta' | 'factura';
+  customerDocumentNumber?: string | null;
+  customerName?: string;
+  customerAddress?: string | null;
+  customerEmail?: string | null;
+  culqiChargeId?: string | null;
+  cardLastFour?: string | null;
+  paymentNotice?: string;
 }
 
 export interface CashSession {
@@ -74,4 +82,46 @@ export interface Supplier {
   active: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface PurchaseOrderItem {
+  id: string;
+  productId: string;
+  quantity: number;
+  receivedQuantity: number;
+  unitCost: string | number;
+  subtotal: string | number;
+  product?: Product;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  orderNumber: string;
+  supplierId: string;
+  supplier?: Supplier;
+  status: 'pending' | 'received' | 'cancelled';
+  total: string | number;
+  notes?: string | null;
+  createdAt: string;
+  receivedAt?: string | null;
+  items: PurchaseOrderItem[];
+}
+
+export interface InventoryMovement {
+  id: string;
+  type: 'opening' | 'sale' | 'purchase' | 'adjustment' | 'return';
+  quantityChange: number;
+  stockAfter: number;
+  reason?: string | null;
+  createdAt: string;
+  user?: SystemUser | null;
+}
+
+export interface StockAlert {
+  id: string;
+  status: 'open' | 'resolved';
+  minimumStock: number;
+  stockAtTrigger: number;
+  createdAt: string;
+  product: Product;
 }

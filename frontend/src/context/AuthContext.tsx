@@ -9,10 +9,17 @@ import {
 import api from '../lib/api';
 import type { AuthResponse, AuthUser } from '../types/auth';
 
-interface RegisterInput {
+interface InvitationAcceptanceInput {
+  token: string;
+  username: string;
+  password: string;
+}
+
+interface SetupOwnerInput {
   username: string;
   email: string;
   fullName: string;
+  businessName: string;
   password: string;
 }
 
@@ -21,7 +28,9 @@ interface AuthContextValue {
   token: string | null;
   isAuthenticated: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (input: RegisterInput) => Promise<void>;
+  acceptInvitation: (input: InvitationAcceptanceInput) => Promise<void>;
+  setupOwner: (input: SetupOwnerInput) => Promise<void>;
+  registerBusiness: (input: SetupOwnerInput) => Promise<void>;
   logout: () => void;
 }
 
@@ -83,12 +92,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [saveSession],
   );
 
-  const register = useCallback(
-    async (input: RegisterInput) => {
-      const { data } = await api.post<AuthResponse>('/auth/register', {
+  const acceptInvitation = useCallback(
+    async (input: InvitationAcceptanceInput) => {
+      const { data } = await api.post<AuthResponse>('/auth/accept-invitation', {
+        token: input.token,
         username: input.username.trim(),
-        email: input.email.trim(),
-        fullName: input.fullName.trim(),
         password: input.password,
       });
       saveSession(data);
@@ -96,7 +104,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [saveSession],
   );
 
+  const setupOwner = useCallback(
+    async (input: SetupOwnerInput) => {
+      const { data } = await api.post<AuthResponse>('/auth/setup-owner', input);
+      saveSession(data);
+    },
+    [saveSession],
+  );
+
+  const registerBusiness = useCallback(
+    async (input: SetupOwnerInput) => {
+      const { data } = await api.post<AuthResponse>('/auth/register-business', input);
+      saveSession(data);
+    },
+    [saveSession],
+  );
+
   const logout = useCallback(() => {
+    void api.post('/auth/logout').catch(() => undefined);
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
     setToken(null);
@@ -109,10 +134,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       isAuthenticated: Boolean(token && user),
       login,
-      register,
+      acceptInvitation,
+      setupOwner,
+      registerBusiness,
       logout,
     }),
-    [user, token, login, register, logout],
+    [user, token, login, acceptInvitation, setupOwner, registerBusiness, logout],
   );
 
   return (

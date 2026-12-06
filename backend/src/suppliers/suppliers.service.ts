@@ -11,15 +11,17 @@ export class SuppliersService {
     private readonly suppliersRepository: Repository<Supplier>,
   ) {}
 
-  findAll() {
+  findAll(businessId: string) {
     return this.suppliersRepository.find({
+      where: { businessId },
       order: { createdAt: 'DESC' },
     });
   }
 
-  create(dto: CreateSupplierDto) {
+  create(dto: CreateSupplierDto, businessId: string) {
     const supplier = this.suppliersRepository.create({
       ...dto,
+      businessId,
       email: dto.email ?? null,
       phone: dto.phone ?? null,
       lastOrder: dto.lastOrder ?? null,
@@ -29,12 +31,13 @@ export class SuppliersService {
     return this.suppliersRepository.save(supplier);
   }
 
-  async remove(id: string) {
-    const supplier = await this.suppliersRepository.findOne({ where: { id } });
+  async remove(id: string, businessId: string) {
+    const supplier = await this.suppliersRepository.findOne({ where: { id, businessId } });
     if (!supplier) {
       throw new NotFoundException('Proveedor no encontrado');
     }
-    await this.suppliersRepository.remove(supplier);
-    return { id };
+    supplier.active = false;
+    await this.suppliersRepository.save(supplier);
+    return { id, active: false };
   }
 }

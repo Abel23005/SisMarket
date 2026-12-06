@@ -26,52 +26,42 @@ export class AssistantService {
     private readonly salesRepository: Repository<Sale>,
   ) {}
 
-  async chat(message: string) {
+  async chat(message: string, businessId: string) {
     const apiKey = this.config.get<string>('GEMINI_API_KEY');
     if (!apiKey) {
       throw new ServiceUnavailableException('Gemini no está configurado');
     }
 
     const model = this.config.get<string>('GEMINI_MODEL', 'gemini-2.0-flash');
-    const snapshot = await this.buildBusinessSnapshot();
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [
-              {
-                text: [
-                  'Eres el asistente de SisMarket, un sistema para minimarkets en Perú.',
-                  'Responde en español, con tono claro y práctico.',
-                  'Usa solo los datos operativos entregados en el contexto.',
-                  'Si faltan datos, dilo y sugiere una acción concreta.',
-                  'No inventes ventas, productos, precios ni stock.',
-                ].join(' '),
-              },
-            ],
-          },
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `Contexto operativo:\n${snapshot}\n\nPregunta del dueño:\n${message}`,
-                },
-              ],
+    const snapshot = await this.buildBusinessSnapshot(businessId);
+    let response: Response;
+    try {
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: [
+                'Eres el asistente de SisMarket, un sistema para minimarkets en Perú.',
+                'Responde en español, con tono claro y práctico.',
+                'Usa solo los datos operativos entregados en el contexto.',
+                'Si faltan datos, dilo y sugiere una acción concreta.',
+                'No inventes ventas, productos, precios ni stock.',
+              ].join(' ') }],
             },
-          ],
-          generationConfig: {
-            temperature: 0.3,
-            maxOutputTokens: 500,
-          },
-        }),
-      },
-    );
+            contents: [{ role: 'user', parts: [{ text: `Contexto operativo:\n${snapshot}\n\nPregunta del dueño:\n${message}` }] }],
+            generationConfig: { temperature: 0.3, maxOutputTokens: 500 },
+          }),
+          signal: AbortSignal.timeout(20_000),
+        },
+      );
+    } catch {
+      throw new ServiceUnavailableException('Gemini no está disponible ahora. Intenta de nuevo en unos minutos.');
+    }
 
-    const data = (await response.json()) as GeminiResponse;
+    const data = (await response.json().catch(() => ({}))) as GeminiResponse;
     if (!response.ok) {
       throw new ServiceUnavailableException(
         data.error?.message ?? 'No se pudo consultar Gemini',
@@ -90,23 +80,27 @@ export class AssistantService {
     return { answer };
   }
 
-  private async buildBusinessSnapshot() {
+  private async buildBusinessSnapshot(businessId: string) {
     const [products, sales] = await Promise.all([
       this.productsRepository.find({
-        where: { active: true },
+        where: { businessId, active: true },
         order: { name: 'ASC' },
         take: 80,
       }),
       this.salesRepository.find({
         relations: { items: { product: true } },
+        where: { businessId },
         order: { createdAt: 'DESC' },
         take: 80,
       }),
     ]);
 
-    const today = new Date().toISOString().slice(0, 10);
+    const dateKeyInLima = (date: Date) => new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(date);
+    const today = dateKeyInLima(new Date());
     const todaySales = sales.filter(
-      (sale) => sale.createdAt.toISOString().slice(0, 10) === today,
+      (sale) => sale.status === 'completada' && dateKeyInLima(sale.createdAt) === today,
     );
     const todayTotal = todaySales.reduce(
       (sum, sale) => sum + Number(sale.total),
@@ -119,7 +113,7 @@ export class AssistantService {
     return [
       `Fecha: ${today}`,
       `Productos activos: ${products.length}`,
-      `Ventas registradas recientes: ${sales.length}`,
+      `Ventas completadas recientes: ${sales.filter((sale) => sale.status === 'completada').length}`,
       `Ventas de hoy: ${todaySales.length}`,
       `Total vendido hoy: S/ ${todayTotal.toFixed(2)}`,
       `Productos con stock bajo: ${lowStock.length}`,

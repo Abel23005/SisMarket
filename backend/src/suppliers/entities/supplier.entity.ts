@@ -13,6 +13,9 @@ export class Supplier {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Column({ type: 'uuid', name: 'business_id' })
+  businessId: string;
+
   @Column({ length: 140 })
   name: string;
 
