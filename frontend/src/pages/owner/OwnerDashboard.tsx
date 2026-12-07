@@ -1541,8 +1541,16 @@ function CompanySettings() {
     setError('');
     setMessage('');
     try {
-      const { nubefactConfigured: _nubefactConfigured, culqiConfigured: _culqiConfigured, ...editableProfile } = profile;
-      const payload = Object.fromEntries(Object.entries(editableProfile).map(([key, value]) => [key, typeof value === 'string' ? value.trim() || null : value]));
+      const editableFields = [
+        'taxId', 'legalName', 'tradeName', 'email', 'phone', 'taxAddress',
+        'legalRepresentative', 'representativeDni', 'invoiceSeries', 'receiptSeries',
+        'nextInvoiceNumber', 'nextReceiptNumber', 'nubefactToken', 'clearNubefactToken',
+        'culqiPublicKey', 'culqiSecretKey', 'clearCulqiSecretKey',
+      ] as const;
+      const payload = Object.fromEntries(editableFields.map((key) => {
+        const value = profile[key];
+        return [key, typeof value === 'string' ? value.trim() || null : value];
+      }));
       const { data } = await api.patch<Profile>('/business-profile', payload);
       setProfile({ ...initial, ...data, nubefactToken: '', clearNubefactToken: false, culqiSecretKey: '', clearCulqiSecretKey: false });
       setEditing(false);
@@ -1565,7 +1573,7 @@ function CompanySettings() {
         <InventoryInput label="RUC (11 dígitos)" value={profile.taxId ?? ''} onChange={(value) => setField('taxId', value)} placeholder="20123456789" inputMode="numeric" />
         <InventoryInput label="Razón social" value={profile.legalName ?? ''} onChange={(value) => setField('legalName', value)} placeholder="Empresa S.A.C." />
         <InventoryInput label="Nombre comercial" value={profile.tradeName ?? ''} onChange={(value) => setField('tradeName', value)} placeholder="Minimarket" />
-        <InventoryInput label="Email corporativo" value={profile.email ?? ''} onChange={(value) => setField('email', value)} placeholder="contacto@empresa.pe" />
+        <InventoryInput label="Email corporativo" type="email" value={profile.email ?? ''} onChange={(value) => setField('email', value)} placeholder="contacto@empresa.pe" />
         <InventoryInput label="Teléfono" value={profile.phone ?? ''} onChange={(value) => setField('phone', value)} placeholder="+51 999 999 999" />
         <InventoryInput label="Dirección fiscal" value={profile.taxAddress ?? ''} onChange={(value) => setField('taxAddress', value)} placeholder="Dirección, distrito, Lima" />
         <InventoryInput label="Representante legal" value={profile.legalRepresentative ?? ''} onChange={(value) => setField('legalRepresentative', value)} placeholder="Nombres y apellidos" />
