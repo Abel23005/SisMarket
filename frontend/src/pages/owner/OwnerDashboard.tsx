@@ -837,6 +837,7 @@ function PointOfSaleView({ products, cashSessions, loading, allowPremium, onSale
 
 function ElectronicReceipt({ sale, onEmit, emitting, allowPremium }: { sale: Sale; onEmit: () => void; emitting: boolean; allowPremium: boolean }) {
   const total = Number(sale.total ?? 0);
+  const documentLabel = sale.documentType === 'factura' ? 'FACTURA' : 'BOLETA';
   return (
     <article className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
       <div id="electronic-receipt" className="rounded-lg border border-slate-300 bg-white p-5 text-sm text-slate-950">
@@ -845,13 +846,14 @@ function ElectronicReceipt({ sale, onEmit, emitting, allowPremium }: { sale: Sal
             <h3 className="text-xl font-bold">SisMarket</h3>
           </div>
           <div className="rounded-lg border border-slate-300 px-4 py-3 text-center">
-            <p className="text-xs font-semibold uppercase text-slate-500">{sale.nubefactStatus === 'accepted' ? `Comprobante electrónico · ${sale.documentType ?? 'boleta'}` : 'Constancia interna de venta'}</p>
+            <p className="text-xs font-semibold uppercase text-slate-500">{sale.nubefactStatus === 'accepted' ? `Comprobante electrónico · ${documentLabel}` : `Constancia interna · ${documentLabel}`}</p>
             <p className="mt-1 font-bold">{sale.ticketNumber}</p>
           </div>
         </div>
         <div className="grid gap-2 border-b border-slate-200 py-4 text-xs sm:grid-cols-2">
           <p><span className="font-semibold">Fecha:</span> {formatDateTime(sale.createdAt)}</p>
           <p><span className="font-semibold">Pago:</span> {getPaymentMethodLabel(sale.paymentMethod)}</p>
+          <p><span className="font-semibold">Tipo de comprobante:</span> {documentLabel}</p>
           <p><span className="font-semibold">Cliente:</span> {sale.customerName || 'Consumidor final'}</p>
           {sale.customerDocumentNumber && <p><span className="font-semibold">Documento:</span> {sale.customerDocumentNumber}</p>}
           <p><span className="font-semibold">Estado de emisión:</span> {sale.nubefactStatus === 'accepted' ? 'Aceptado' : sale.nubefactStatus === 'rejected' ? 'Rechazado' : sale.nubefactStatus === 'error' ? 'Error de conexión' : 'No emitido'}</p>
